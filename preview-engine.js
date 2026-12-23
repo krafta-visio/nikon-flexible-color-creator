@@ -44,7 +44,11 @@ class FlexibleColorPreview {
         `;
 
         const fsSource = `
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+            precision highp float;
+            #else
             precision mediump float;
+            #endif
             varying vec2 v_texCoord;
             uniform sampler2D u_image;
             uniform sampler2D u_lut;
@@ -172,7 +176,8 @@ class FlexibleColorPreview {
 
                 // 2. Color Blender (8 HSL Color Channels)
                 vec3 hsl = rgb2hsl(col);
-                if (hsl.y > 0.01) {
+                float satMask = smoothstep(0.0, 0.08, hsl.y);
+                if (satMask > 0.0) {
                     float wRed     = max(getWeight(hsl.x, 0.0, 35.0), getWeight(hsl.x, 360.0, 35.0));
                     float wOrange  = getWeight(hsl.x, 30.0, 30.0);
                     float wYellow  = getWeight(hsl.x, 60.0, 35.0);
@@ -195,9 +200,9 @@ class FlexibleColorPreview {
                             u_cbMagenta * wMagenta
                         ) / totalW;
 
-                        hsl.x = mod(hsl.x + delta.x * (hsl.y), 360.0);
-                        hsl.y = clamp(hsl.y * (1.0 + (delta.y / 100.0)), 0.0, 1.0);
-                        hsl.z = clamp(hsl.z + (delta.z / 200.0) * hsl.y, 0.0, 1.0);
+                        hsl.x = mod(hsl.x + delta.x * satMask * hsl.y, 360.0);
+                        hsl.y = clamp(hsl.y * (1.0 + (delta.y / 100.0) * satMask), 0.0, 1.0);
+                        hsl.z = clamp(hsl.z + (delta.z / 200.0) * satMask * hsl.y, 0.0, 1.0);
                         col = hsl2rgb(hsl);
                     }
                 }
@@ -247,7 +252,8 @@ class FlexibleColorPreview {
 
                 float sWeight = 1.0 - smoothstep(0.0, 0.5 + balShift + (blendFactor * 0.2), finalLum);
                 float hWeight = smoothstep(0.5 + balShift - (blendFactor * 0.2), 1.0, finalLum);
-                float mWeight = clamp(1.0 - abs(finalLum - (0.5 + balShift)) * 2.5, 0.0, 1.0);
+                float mCenter = 0.5 + balShift;
+                float mWeight = smoothstep(mCenter - 0.4, mCenter, finalLum) * (1.0 - smoothstep(mCenter, mCenter + 0.4, finalLum));
 
                 // Apply Shadow Tint
                 if (u_cgShadow.y > 0.0) {
@@ -282,6 +288,11 @@ class FlexibleColorPreview {
                     gl_FragColor = vec4(1.0, 1.0, 1.0, 1.0);
                     return;
                 }
+
+                // Screen-space triangular dithering to prevent 8-bit color banding
+                float ditherNoise = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+                float ditherNoise2 = fract(sin(dot(gl_FragCoord.xy + vec2(1.0, 0.0), vec2(12.9898, 78.233))) * 43758.5453);
+                col += (ditherNoise + ditherNoise2 - 1.0) / 255.0;
 
                 gl_FragColor = vec4(clamp(col, 0.0, 1.0), origColor.a);
             }

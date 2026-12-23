@@ -261,3 +261,13 @@ select option {
 }
 
 
+
+.cg-wheel-canvas {
+    width: 100%;
+    max-width: 130px;
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    cursor: crosshair;
+    touch-action: none;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
